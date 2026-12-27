@@ -1,0 +1,55 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Инь-Ян калькулятор</title>
+<style>
+:root{--bg:#0e0e10;--fg:#f4f4f0;--key:#232327;color-scheme:dark}
+.yang{--bg:#f4f4f0;--fg:#0e0e10;--key:#e2e2dc;color-scheme:light}
+*{box-sizing:border-box;font:inherit}body{margin:0 auto;max-width:440px;padding:14px;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;font-size:18px;transition:.4s}
+header,nav,.row{display:flex;gap:8px;align-items:center;margin-bottom:10px}nav button,.row>*{flex:1;min-width:0}
+button,input,select{background:var(--key);color:var(--fg);border:0;border-radius:30px;padding:13px}
+button.on,.eq{background:var(--fg);color:var(--bg)}
+#yy{width:52px;height:52px;flex:none;border-radius:50%;border:2px solid var(--fg);padding:0;transition:transform .6s;background:radial-gradient(circle at 50% 25%,#000 0 8%,#fff 9% 25%,transparent 26%),radial-gradient(circle at 50% 75%,#fff 0 8%,#000 9% 25%,transparent 26%),linear-gradient(90deg,#fff 50%,#000 50%)}
+.yang #yy{transform:rotate(180deg)}
+#out{width:100%;text-align:right;font-size:36px}#pre{text-align:right;height:24px;opacity:.6}
+#keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}#keys button{font-size:24px}
+section{display:none}section.on{display:block}li{margin:6px 0}small{opacity:.6}a{color:inherit}
+</style>
+<header><button id="yy" aria-label="Сменить тему"></button><b>Инь-Ян калькулятор</b></header>
+<nav><button data-t="c">Счёт</button><button data-t="m">Валюты</button><button data-t="u">Величины</button><button data-t="t">Чаевые</button></nav>
+<section id="c"><input id="out" readonly value="0"><div id="pre"></div><div id="keys"></div><ul id="hist"></ul></section>
+<section id="m"><div class="row"><input id="amt" type="number" value="100"></div><div class="row"><select id="from"></select><button id="swap">⇄</button><select id="to"></select></div><h2 id="res"></h2><ul id="list"></ul><div class="row"><button id="upd">Обновить курсы</button></div><small id="st"></small><br><small><a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></small></section>
+<section id="u"><div class="row"><select id="kind"></select></div><div class="row"><input id="uv" type="number" value="1"></div><div class="row"><select id="u1"></select><select id="u2"></select></div><h2 id="ur"></h2></section>
+<section id="t"><div class="row">Счёт<input id="bill" type="number" value="1000"></div><div class="row">Чаевые, %<input id="tip" type="number" value="10"></div><div class="row">Человек<input id="ppl" type="number" value="2" min="1"></div><h2 id="tr"></h2></section>
+<script>
+const $=id=>document.getElementById(id),fmt=n=>Number.isFinite(n)?String(+n.toPrecision(10)):'—';
+const load=(k,d)=>{try{return JSON.parse(localStorage[k])}catch(e){return d}},save=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch(e){}};
+const opts=(s,a,v)=>{s.innerHTML=a.map(x=>`<option>${x}</option>`).join('');if(v)s.value=v};
+function tab(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+document.documentElement.className=load('th','');$('yy').onclick=()=>save('th',document.documentElement.classList.toggle('yang')?'yang':'');
+let ex='',hist=load('h',[]);
+const calc=s=>{try{return Function('return '+s.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/\d+(\.\d*)?(e[+-]?\d+)?/g,m=>+m).replace(/%/g,'/100'))()}catch(e){return NaN}};
+function show(){$('out').value=ex||'0';const r=calc(ex);$('pre').textContent=ex&&Number.isFinite(r)?'= '+fmt(r):'';$('hist').innerHTML=hist.map(h=>`<li>${h}</li>`).join('')}
+['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','√','0','.','='].forEach(k=>{const b=document.createElement('button');b.textContent=k;if(k=='=')b.className='eq';
+b.onclick=()=>{const r=calc(ex);
+if(k=='C')ex='';else if(k=='⌫')ex=ex.slice(0,-1);
+else if(k=='='||k=='√'){const v=k=='√'?Math.sqrt(r):r;if(ex&&Number.isFinite(v)){hist=[`${k=='√'?'√('+ex+')':ex} = ${fmt(v)}`,...hist].slice(0,10);save('h',hist);ex=fmt(v).replace('-','−')}}
+else if('+−×÷'.includes(k)){ex=ex.replace(/[+−×÷]$/,'');if(ex||k=='−')ex+=k}
+else if(k=='.'){if(!/\.\d*$/.test(ex))ex+=k}else ex+=k;show()};$('keys').append(b)});
+let db=load('r',null);const main=['USD','EUR','RUB','KZT','UAH','BYN','CNY','TRY','GBP'];
+function money(){if(!db){$('res').textContent='Курсы не загружены';return}
+const R=db.rates,f=$('from').value,t=$('to').value,a=+$('amt').value;
+$('res').textContent=(a*R[t]/R[f]).toFixed(2)+' '+t;
+$('list').innerHTML=main.filter(c=>c!=t&&R[c]).map(c=>`<li>1 ${c} = ${fmt(+(R[t]/R[c]).toFixed(4))} ${t}</li>`).join('');
+$('st').textContent='Курсы от '+new Date(db.time_last_update_unix*1000).toLocaleString('ru')}
+function fill(){const c=db?Object.keys(db.rates):main;opts($('from'),c,$('from').value||'USD');opts($('to'),c,$('to').value||'RUB');money()}
+async function update(){$('st').textContent='Загрузка…';try{const d=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(d.result!='success')throw 0;db=d;save('r',d);fill()}catch(e){money();$('st').textContent='Нет связи. '+(db?'Показаны сохранённые курсы от '+new Date(db.time_last_update_unix*1000).toLocaleString('ru'):'Подключите интернет и нажмите «Обновить курсы».')}}
+$('upd').onclick=update;$('swap').onclick=()=>{[$('from').value,$('to').value]=[$('to').value,$('from').value];money()};
+['amt','from','to'].forEach(i=>$(i).oninput=money);
+const U={'Длина':{'м':1,'км':1000,'см':.01,'миля':1609.344,'фут':.3048,'дюйм':.0254},'Вес':{'кг':1,'г':.001,'т':1000,'фунт':.45359237,'унция':.028349523},'Объём':{'л':1,'мл':.001,'м³':1000,'галлон США':3.785411784},'Температура':{'°C':0,'°F':0,'K':0}};
+function unit(){const k=$('kind').value,a=$('u1').value,b=$('u2').value,v=+$('uv').value;let r;
+if(k=='Температура'){const c=a=='°F'?(v-32)/1.8:a=='K'?v-273.15:v;r=b=='°F'?c*1.8+32:b=='K'?c+273.15:c}else r=v*U[k][a]/U[k][b];$('ur').textContent=fmt(r)+' '+b}
+function kind(){const a=Object.keys(U[$('kind').value]);opts($('u1'),a);opts($('u2'),a,a[1]);unit()}
+opts($('kind'),Object.keys(U));$('kind').onchange=kind;['uv','u1','u2'].forEach(i=>$(i).oninput=unit);
+function tip(){const s=$('bill').value*(1+$('tip').value/100),n=Math.max(1,+$('ppl').value);$('tr').textContent=`Всего ${s.toFixed(2)}, с каждого ${(s/n).toFixed(2)}`}
+['bill','tip','ppl'].forEach(i=>$(i).oninput=tip);
+tab('c');show();fill();kind();tip();update();
+</script></html>
